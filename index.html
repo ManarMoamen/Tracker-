@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Tracker v7 | Phased Focus</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #050505; color: #f8fafc; }
+        .glass-card { background: #111; border: 1px solid rgba(168, 85, 247, 0.2); }
+        .phase-header { transition: all 0.3s ease; cursor: pointer; }
+        .phase-header:hover { background: #1a1a1a; border-color: rgba(168, 85, 247, 0.5); }
+        .content-hidden { display: none; }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+
+    <div class="max-w-6xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+            <div class="glass-card p-6 rounded-3xl shadow-xl border-purple-500/20">
+                <div class="flex items-center gap-2 text-purple-400 text-xs font-bold uppercase tracking-widest mb-2">
+                    <i data-lucide="target" size="16"></i> Global Progress
+                </div>
+                <div id="progress-text" class="text-4xl font-black text-white">0%</div>
+                <div class="w-full bg-white/5 h-2 rounded-full mt-4 overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-purple-600 to-fuchsia-500 transition-all duration-1000" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="glass-card p-6 rounded-3xl shadow-xl flex flex-col justify-center items-center border-amber-500/20">
+                <div class="flex items-center gap-2 text-amber-500 text-xs font-bold uppercase tracking-widest mb-1">
+                    <i data-lucide="trophy" size="16"></i> Total Points
+                </div>
+                <div id="total-score" class="text-5xl font-black text-amber-400">0</div>
+            </div>
+
+            <div class="glass-card p-6 rounded-3xl shadow-xl border-cyan-500/20">
+                <div class="flex items-center gap-2 text-cyan-400 text-xs font-bold uppercase tracking-widest mb-2">
+                    <i data-lucide="timer" size="16"></i> Countdown
+                </div>
+                <div class="text-4xl font-black text-white"><span id="days-left">80</span> <span class="text-sm font-normal text-slate-500 text-right">Days Left</span></div>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                <i data-lucide="zap" class="text-purple-500 fill-purple-500"></i>
+                The Training Grounds
+            </h2>
+            <button onclick="resetSystem()" class="text-xs text-slate-600 hover:text-red-500 flex items-center gap-1 transition-colors">
+                <i data-lucide="refresh-ccw" size="12"></i> Format System
+            </button>
+        </div>
+
+        <div id="phases-container"></div>
+    </div>
+
+    <script>
+        const TASKS = [
+            { name: "Morning Cardio", penalty: 1, type: "normal" },
+            { name: "Workout (Standard)", penalty: 5, type: "gym" },
+            { name: "High-Intensity Training", penalty: 5, type: "gym" },
+            { name: "170g Protein Intake", penalty: 5, type: "normal" },
+            { name: "High Protein / Low Carb Diet", penalty: 5, type: "normal" },
+            { name: "Creatine (Nightly)", penalty: 1, type: "normal" },
+            { name: "7.5 Hours Sleep", penalty: 5, type: "normal" },
+            { name: "4 Liters of Water", penalty: 1, type: "normal" },
+            { name: "30 Mins Cardio Session", penalty: 1, type: "normal" },
+            { name: "Daily Vitamins", penalty: 1, type: "normal" },
+            { name: "Rest Day", penalty: 0, type: "rest" }
+        ];
+
+        let data = JSON.parse(localStorage.getItem('elite_tracker_v7')) || {};
+        let openPhase = localStorage.getItem('open_phase_v7') || 0;
+
+        function togglePhase(idx) {
+            openPhase = openPhase == idx ? -1 : idx;
+            localStorage.setItem('open_phase_v7', openPhase);
+            render();
+        }
+
+        function render() {
+            const container = document.getElementById('phases-container');
+            container.innerHTML = '';
+            let totalScore = 0;
+            let daysCompleted = 0;
+
+            for (let phase = 0; phase < 10; phase++) {
+                const isOpened = openPhase == phase;
+                let phaseTotalStarted = 0;
+                
+                for (let d = 0; d < 8; d++) {
+                    if (data[`day-${(phase * 8) + d}`]?.some(t => t === true)) phaseTotalStarted++;
+                }
+
+                let phaseHtml = `
+                    <div class="mb-4">
+                        <div onclick="togglePhase(${phase})" class="phase-header flex items-center justify-between p-4 glass-card rounded-2xl border-white/5 shadow-lg">
+                            <div class="flex items-center gap-4">
+                                <span class="bg-white text-black px-4 py-1 text-[10px] font-black rounded-full italic tracking-tighter">PHASE ${phase + 1}</span>
+                                <span class="text-xs text-slate-500 font-medium">${phaseTotalStarted}/8 Days Logged</span>
+                            </div>
+                            <i data-lucide="${isOpened ? 'chevron-up' : 'chevron-down'}" size="18" class="text-slate-500"></i>
+                        </div>
+                        
+                        <div class="${isOpened ? 'mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-8' : 'content-hidden'}">
+                `;
+
+                for (let day = 0; day < 8; day++) {
+                    const dayIdx = (phase * 8) + day;
+                    const dayKey = `day-${dayIdx}`;
+                    const dayData = data[dayKey] || Array(TASKS.length).fill(false);
+                    const hasStarted = dayData.some(t => t === true);
+                    const isRestDay = dayData[10];
+
+                    if (hasStarted) {
+                        daysCompleted++;
+                        dayData.forEach((done, idx) => {
+                            if (idx === 10) return;
+                            if (done) totalScore += 1;
+                            else if (!(isRestDay && TASKS[idx].type === "gym")) totalScore -= TASKS[idx].penalty;
+                        });
+                    }
+
+                    phaseHtml += `
+                        <div class="relative p-5 rounded-2xl transition-all duration-300 ${isRestDay ? 'border-amber-500/40 bg-[#15120a]' : (hasStarted ? 'bg-[#1a1a1a] border-purple-500/40' : 'bg-[#0a0a0a] border-white/5')} border">
+                            <div class="flex justify-between items-center mb-5">
+                                <span class="text-[10px] font-black uppercase tracking-widest ${isRestDay ? 'text-amber-500' : (hasStarted ? 'text-purple-400' : 'text-slate-600')}">Day ${dayIdx + 1} ${isRestDay ? '• REST' : ''}</span>
+                                ${hasStarted && !isRestDay ? '<div class="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse"></div>' : ''}
+                            </div>
+                            <div class="space-y-2.5">
+                                ${TASKS.map((task, tIdx) => {
+                                    const isDisabledGymTask = isRestDay && task.type === "gym" && !dayData[tIdx];
+                                    return `
+                                    <div onclick="event.stopPropagation(); toggleTask(${dayIdx}, ${tIdx})" class="flex items-center justify-between cursor-pointer group">
+                                        <div class="flex items-center gap-3 overflow-hidden text-left">
+                                            <i data-lucide="${dayData[tIdx] ? 'check-circle-2' : 'circle'}" size="14" class="${dayData[tIdx] ? (task.type === 'rest' ? 'text-amber-500' : 'text-purple-400') : 'text-slate-800'}"></i>
+                                            <span class="text-[10px] truncate ${dayData[tIdx] ? 'text-white font-medium' : (isDisabledGymTask ? 'text-slate-700 italic' : 'text-slate-600')}">
+                                                ${task.name}
+                                            </span>
+                                        </div>
+                                        ${!dayData[tIdx] && hasStarted && !isDisabledGymTask && task.penalty > 0 ? 
+                                            `<span class="text-[9px] font-bold ${task.penalty === 5 ? 'text-rose-600' : 'text-orange-500'}">-${task.penalty}</span>` : ''}
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                        </div>`;
+                }
+                phaseHtml += `</div></div>`;
+                container.innerHTML += phaseHtml;
+            }
+
+            document.getElementById('total-score').innerText = totalScore;
+            document.getElementById('days-left').innerText = 80 - daysCompleted;
+            const progress = Math.round((daysCompleted / 80) * 100);
+            document.getElementById('progress-text').innerText = progress + '%';
+            document.getElementById('progress-bar').style.width = progress + '%';
+            lucide.createIcons();
+            localStorage.setItem('elite_tracker_v7', JSON.stringify(data));
+        }
+
+        function toggleTask(dayIdx, taskIdx) {
+            const key = `day-${dayIdx}`;
+            if (!data[key]) data[key] = Array(TASKS.length).fill(false);
+            data[key][taskIdx] = !data[key][taskIdx];
+            render();
+        }
+
+        function resetSystem() {
+            if (confirm("Are you sure? This will wipe all progress.")) {
+                data = {}; render();
+            }
+        }
+        render();
+    </script>
+</body>
+</html>
